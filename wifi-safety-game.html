@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wi-Fi Safety Game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+    background: #f0f4f8;
+    min-height: 100vh;
+    padding: 1.5rem 1rem;
+    color: #1a1a2e;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 1.5rem;
+  }
+  header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #1a1a2e;
+    margin-bottom: 4px;
+  }
+  header p {
+    font-size: 14px;
+    color: #5a6a7a;
+  }
+  .score-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #fff;
+    border-radius: 12px;
+    padding: 10px 16px;
+    margin-bottom: 1rem;
+    border: 1px solid #e0e8f0;
+  }
+  .score-label { font-size: 13px; color: #5a6a7a; }
+  .score-num { font-size: 15px; font-weight: 700; color: #1a1a2e; }
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  @media (max-width: 600px) {
+    .columns { grid-template-columns: 1fr; }
+  }
+  .drop-zone {
+    border-radius: 12px;
+    border: 2.5px dashed #ccc;
+    padding: 12px;
+    min-height: 160px;
+    transition: transform 0.15s, opacity 0.15s;
+  }
+  .drop-zone.reject  { border-color: #E24B4A; background: #fff5f5; }
+  .drop-zone.check   { border-color: #d4840a; background: #fffbf0; }
+  .drop-zone.connect { border-color: #3a7d44; background: #f0fff4; }
+  .drop-zone.drag-over { opacity: 0.75; transform: scale(1.02); }
+  .zone-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1.5px solid rgba(0,0,0,0.08);
+  }
+  .reject  .zone-label { color: #b91c1c; }
+  .check   .zone-label { color: #92400e; }
+  .connect .zone-label { color: #14532d; }
+  .zone-icon { font-size: 18px; }
+  .dropped-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+
+  .section-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #5a6a7a;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+  }
+  .cards-pool { display: flex; flex-direction: column; gap: 8px; }
+
+  .situation-card {
+    background: #fff;
+    border: 1.5px solid #dce4ed;
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: grab;
+    user-select: none;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #1a1a2e;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    transition: box-shadow 0.15s, opacity 0.15s;
+  }
+  .situation-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.10); }
+  .situation-card:active { cursor: grabbing; opacity: 0.6; }
+  .situation-card.correct {
+    border-color: #3a7d44;
+    background: #f0fff4;
+  }
+  .situation-card.incorrect {
+    border-color: #b91c1c;
+    background: #fff5f5;
+  }
+  .card-num {
+    font-size: 11px;
+    font-weight: 700;
+    background: #eef2f7;
+    border-radius: 4px;
+    padding: 2px 6px;
+    color: #5a6a7a;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .explain-row {
+    font-size: 11px;
+    color: #5a6a7a;
+    margin-top: 5px;
+    display: none;
+    line-height: 1.4;
+    padding-top: 5px;
+    border-top: 1px solid rgba(0,0,0,0.07);
+  }
+  .situation-card.correct .explain-row { display: block; color: #14532d; }
+  .situation-card.incorrect .explain-row { display: block; color: #b91c1c; }
+  .result-icon { font-size: 14px; }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 1.25rem;
+  }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1.5px solid #ccc;
+    background: #fff;
+    color: #1a1a2e;
+    transition: background 0.15s, box-shadow 0.15s;
+  }
+  button:hover { background: #f0f4f8; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+  button.primary {
+    background: #1a1a2e;
+    color: #fff;
+    border-color: transparent;
+  }
+  button.primary:hover { background: #2d2d4e; }
+
+  .feedback {
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 16px;
+    border-radius: 10px;
+    margin-bottom: 1rem;
+    display: none;
+    border: 1.5px solid;
+  }
+  .feedback.win    { background: #f0fff4; color: #14532d; border-color: #3a7d44; }
+  .feedback.partial { background: #fffbf0; color: #92400e; border-color: #d4840a; }
+
+  .touch-hint {
+    font-size: 12px;
+    color: #8a9ab0;
+    text-align: center;
+    margin-bottom: 0.75rem;
+  }
+  @media (pointer: coarse) {
+    .touch-hint { display: block; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🛜 Wi-Fi Safety: Sort the Situations</h1>
+  <p>Drag each situation card into the correct column</p>
+</header>
+
+<div class="score-bar">
+  <span class="score-label">Cards placed</span>
+  <span class="score-num" id="score-pill">0 / 8</span>
+</div>
+
+<div id="feedback" class="feedback"></div>
+
+<div class="columns">
+  <div class="drop-zone reject" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'reject')">
+    <div class="zone-label"><span class="zone-icon">🚫</span> Reject</div>
+    <div class="dropped-cards" id="dropped-reject"></div>
+  </div>
+  <div class="drop-zone check" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'check')">
+    <div class="zone-label"><span class="zone-icon">🔍</span> Check First</div>
+    <div class="dropped-cards" id="dropped-check"></div>
+  </div>
+  <div class="drop-zone connect" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event,'connect')">
+    <div class="zone-label"><span class="zone-icon">✅</span> Connect</div>
+    <div class="dropped-cards" id="dropped-connect"></div>
+  </div>
+</div>
+
+<p class="section-label">Situations to sort ↓</p>
+<p class="touch-hint">📱 On mobile: tap a card, then tap a column to move it</p>
+<div class="cards-pool" id="pool"></div>
+
+<div class="btn-row">
+  <button onclick="checkAnswers()">✔ Check answers</button>
+  <button onclick="resetGame()">↺ Reset</button>
+</div>
+
+<script>
+const situations = [
+  { id:1, text:'You are at school and you see "School_WiFi".', answer:'check', explain:'The name alone is not enough — confirm it\'s the official network with a teacher or staff.' },
+  { id:2, text:'You are at school and you see "School_WiFi_Free_Prize".', answer:'reject', explain:'Suspicious name with a prize lure — this is a classic Evil Twin tactic.' },
+  { id:3, text:'You are in a café and the Wi-Fi has no password.', answer:'check', explain:'Ask staff for the official network name and use HTTPS-only websites.' },
+  { id:4, text:'You ask the café worker for the official Wi-Fi name before connecting.', answer:'connect', explain:'You verified the correct name from a trusted source — safe to connect.' },
+  { id:5, text:'A public Wi-Fi login page asks for your game password.', answer:'reject', explain:'Never enter passwords on unknown Wi-Fi pages — this is likely phishing.' },
+  { id:6, text:'You want to open your school account while using airport Wi-Fi.', answer:'check', explain:'Use HTTPS and a VPN if available before logging in to sensitive accounts.' },
+  { id:7, text:'You see two networks with almost the same name.', answer:'check', explain:'One could be a fake Evil Twin — ask a trusted adult which name is correct.' },
+  { id:8, text:'You use your home Wi-Fi with a strong password.', answer:'connect', explain:'Home Wi-Fi with a strong password is generally safe. Make sure WPA2 or WPA3 is on.' },
+];
+
+let placed = {};
+let checked = false;
+let selected = null; // for touch support
+
+function shuffle(arr) {
+  return arr.map(v => [Math.random(), v]).sort((a,b) => a[0]-b[0]).map(v => v[1]);
+}
+
+function renderPool() {
+  const pool = document.getElementById('pool');
+  pool.innerHTML = '';
+  const remaining = shuffle(situations.filter(s => !placed[s.id]));
+  remaining.forEach(s => pool.appendChild(makeCard(s)));
+}
+
+function makeCard(s) {
+  const div = document.createElement('div');
+  div.className = 'situation-card';
+  if (checked && placed[s.id]) {
+    div.classList.add(placed[s.id] === s.answer ? 'correct' : 'incorrect');
+  }
+  if (selected === s.id) div.style.outline = '2px solid #4A90E2';
+
+  div.draggable = true;
+  div.dataset.id = s.id;
+  div.ondragstart = (e) => e.dataTransfer.setData('text/plain', String(s.id));
+
+  // Touch support: tap to select, then tap a column
+  div.onclick = () => {
+    selected = (selected === s.id) ? null : s.id;
+    renderAll();
+  };
+
+  let resultIcon = '';
+  if (checked && placed[s.id]) {
+    resultIcon = placed[s.id] === s.answer ? ' ✓' : ' ✗';
+  }
+
+  div.innerHTML = `<span class="card-num">${s.id}</span><div><span>${s.text}</span>${checked && placed[s.id] ? `<div class="explain-row">${resultIcon} ${s.explain}</div>` : ''}</div>`;
+  return div;
+}
+
+function onDragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function onDragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+
+function onDrop(e, zone) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  const id = parseInt(e.dataTransfer.getData('text/plain'));
+  placeCard(id, zone);
+}
+
+// Click-based column placement (touch fallback)
+['reject','check','connect'].forEach(zone => {
+  const el = document.getElementById('zone-' + zone) || document.querySelector('.drop-zone.' + zone);
+  if (el) {
+    el.addEventListener('click', () => {
+      if (selected !== null) {
+        placeCard(selected, zone);
+        selected = null;
+      }
+    });
+  }
+});
+
+function placeCard(id, zone) {
+  placed[id] = zone;
+  checked = false;
+  document.getElementById('feedback').style.display = 'none';
+  renderAll();
+}
+
+function renderAll() {
+  renderPool();
+  ['reject','check','connect'].forEach(zone => {
+    const container = document.getElementById('dropped-' + zone);
+    container.innerHTML = '';
+    situations.filter(s => placed[s.id] === zone).forEach(s => {
+      container.appendChild(makeCard(s));
+    });
+  });
+  document.getElementById('score-pill').textContent = `${Object.keys(placed).length} / 8`;
+}
+
+function checkAnswers() {
+  if (Object.keys(placed).length < 8) {
+    showFeedback('Place all 8 situation cards before checking your answers!', 'partial');
+    return;
+  }
+  checked = true;
+  const correct = situations.filter(s => placed[s.id] === s.answer).length;
+  if (correct === 8) {
+    showFeedback('🎉 Perfect! You correctly sorted all 8 situations. Great Wi-Fi safety knowledge!', 'win');
+  } else {
+    showFeedback(`${correct} out of 8 correct. Cards with ✗ are in the wrong column — read the explanation and try again!`, 'partial');
+  }
+  renderAll();
+}
+
+function showFeedback(msg, type) {
+  const el = document.getElementById('feedback');
+  el.textContent = msg;
+  el.className = 'feedback ' + type;
+  el.style.display = 'block';
+}
+
+function resetGame() {
+  placed = {};
+  checked = false;
+  selected = null;
+  document.getElementById('feedback').style.display = 'none';
+  renderAll();
+}
+
+renderAll();
+</script>
+</body>
+</html>
